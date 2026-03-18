@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>VirtualEarth — Live Strategy Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0e17;--s1:#0e1420;--s2:#131928;--s3:#1a2236;
+  --border:rgba(100,160,255,0.08);--border2:rgba(100,160,255,0.14);
+  --cyan:#29d4f5;--green:#2dce7a;--red:#f04b5a;--amber:#f5a623;--purple:#9b6fff;--pink:#f062c0;
+  --text:#e8edf8;--muted:#6b7fa0;--muted2:#8fa3c8;
+  --f:'Inter',sans-serif;--m:'JetBrains Mono',monospace;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--f);font-size:13px;}
+
+/* LAYOUT */
+.shell{display:grid;grid-template-rows:52px 1fr;grid-template-columns:260px 1fr 270px;height:100vh;}
+
+/* TOPBAR */
+.top{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px;background:var(--s1);border-bottom:1px solid var(--border);
+  position:relative;z-index:20;
+}
+.top::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan) 40%,var(--green) 60%,transparent);opacity:.4;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-globe{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#29d4f5,#0a4f8a);
+  position:relative;overflow:hidden;flex-shrink:0;}
+.logo-globe::after{content:'';position:absolute;top:30%;left:10%;right:10%;height:1px;background:rgba(255,255,255,.3);}
+.logo-text{font-size:15px;font-weight:600;letter-spacing:-.02em;}
+.logo-sub{font-size:10px;color:var(--muted);font-weight:400;margin-left:4px;}
+.tabs{display:flex;gap:1px;}
+.tab{padding:5px 14px;font-size:11px;font-weight:500;cursor:pointer;background:none;border:none;
+  color:var(--muted2);border-bottom:2px solid transparent;transition:.15s;font-family:var(--f);}
+.tab.on{color:var(--cyan);border-bottom-color:var(--cyan);}
+.tab:hover:not(.on){color:var(--text);}
+.top-right{display:flex;align-items:center;gap:10px;font-family:var(--m);font-size:11px;color:var(--muted);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:ldot 1.5s infinite;}
+@keyframes ldot{0%,100%{opacity:1;box-shadow:0 0 4px var(--green);}50%{opacity:.4;box-shadow:none;}}
+.status-badge{padding:2px 8px;border-radius:20px;font-size:9px;font-weight:600;letter-spacing:.06em;}
+.st-stand{background:rgba(41,212,245,.07);color:var(--cyan);border:1px solid rgba(41,212,245,.2);}
+.st-live{background:rgba(45,206,122,.1);color:var(--green);border:1px solid rgba(45,206,122,.3);animation:lpulse 1.8s infinite;}
+.st-done{background:rgba(155,111,255,.1);color:var(--purple);border:1px solid rgba(155,111,255,.3);}
+@keyframes lpulse{0%,100%{box-shadow:0 0 0 0 rgba(45,206,122,.3);}50%{box-shadow:0 0 0 5px transparent;}}
+
+/* PANELS */
+.panel{overflow-y:auto;padding:13px;display:flex;flex-direction:column;gap:10px;}
+.panel.left{border-right:1px solid var(--border);background:var(--s1);}
+.panel.center{overflow:hidden;display:flex;flex-direction:column;background:var(--bg);padding:0;}
+.panel.right{border-left:1px solid var(--border);background:var(--s1);}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:rgba(100,160,255,.15);border-radius:2px;}
+
+/* SECTION TITLE */
+.stitle{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:5px;display:flex;align-items:center;gap:5px;}
+.stitle::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* INPUTS */
+input,textarea,select{
+  width:100%;padding:7px 10px;background:var(--s2);border:1px solid var(--border2);
+  border-radius:7px;color:var(--text);font-size:12px;outline:none;font-family:var(--f);transition:.15s;}
+input:focus,textarea:focus,select:focus{border-color:rgba(41,212,245,.4);}
+input::placeholder,textarea::placeholder{color:var(--muted);}
+textarea{resize:vertical;min-height:80px;line-height:1.6;}
+.search-wrap{position:relative;}
+.search-wrap input{padding-left:28px;}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);opacity:.35;pointer-events:none;font-size:12px;}
+
+/* REGION LIST */
+.rcount{font-size:9px;color:var(--muted);font-family:var(--m);margin:3px 0;}
+.rlist{max-height:185px;overflow-y:auto;}
+.rg-head{font-size:8px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);padding:5px 5px 2px;border-top:1px solid var(--border);margin-top:2px;}
+.rg-head:first-child{border-top:none;margin-top:0;}
+.ri{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;
+  cursor:pointer;border:1px solid transparent;transition:.1s;user-select:none;}
+.ri:hover{background:var(--s2);}
+.ri.sel{background:rgba(41,212,245,.07);border-color:rgba(41,212,245,.22);}
+.ri-f{font-size:14px;width:20px;text-align:center;flex-shrink:0;}
+.ri-info{flex:1;min-width:0;}
+.ri-name{font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ri-name.c{color:var(--cyan);}
+.ri-sub{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rtag{font-size:8px;padding:1px 5px;border-radius:4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;flex-shrink:0;}
+.t-country{background:rgba(41,212,245,.1);color:var(--cyan);}
+.t-state{background:rgba(245,166,35,.1);color:var(--amber);}
+.t-city{background:rgba(45,206,122,.1);color:var(--green);}
+.t-region{background:rgba(155,111,255,.1);color:var(--purple);}
+
+/* SELECTED TAGS */
+.sel-wrap{display:flex;flex-wrap:wrap;gap:3px;min-height:20px;}
+.stag{display:flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;
+  background:rgba(41,212,245,.08);border:1px solid rgba(41,212,245,.2);
+  font-size:10px;color:var(--cyan);cursor:pointer;transition:.12s;}
+.stag:hover{background:rgba(240,75,90,.08);border-color:rgba(240,75,90,.2);color:var(--red);}
+
+/* INVESTMENT */
+.inv-row{display:flex;gap:5px;align-items:center;}
+.usd-sign{font-size:15px;font-weight:600;color:var(--cyan);flex-shrink:0;}
+.inv-row input{flex:1;min-width:0;font-weight:600;font-size:14px;color:var(--cyan);font-family:var(--m);}
+.inv-row select{width:auto;flex-shrink:0;font-size:11px;padding:7px 6px;}
+.inv-disp{font-size:10px;color:var(--green);margin-top:3px;font-weight:500;}
+
+/* RISK CHECKBOXES */
+.risk-grid{display:flex;flex-direction:column;gap:3px;}
+.rchk{display:flex;align-items:center;gap:7px;padding:4px 7px;border-radius:6px;
+  border:1px solid var(--border);cursor:pointer;transition:.1s;}
+.rchk:hover{border-color:var(--border2);}
+.rchk input{width:12px;height:12px;accent-color:var(--cyan);cursor:pointer;flex-shrink:0;margin:0;}
+.rchk span{font-size:10px;color:var(--muted2);}
+
+/* ACCURACY BADGE */
+.acc{display:flex;align-items:center;gap:8px;padding:7px 10px;
+  background:rgba(41,212,245,.05);border:1px solid rgba(41,212,245,.15);border-radius:7px;}
+.acc-icon{font-size:16px;}
+.acc-title{font-size:10px;font-weight:600;color:var(--cyan);}
+.acc-sub{font-size:9px;color:var(--muted2);margin-top:1px;}
+
+/* YEARS */
+.yr-row{display:flex;align-items:center;gap:8px;}
+.yr-row label{font-size:10px;color:var(--muted2);flex-shrink:0;}
+.yr-row input{width:70px;font-family:var(--m);font-size:15px;font-weight:600;color:var(--cyan);text-align:center;}
+
+/* BUTTONS */
+.btn-run{
+  width:100%;padding:11px;font-size:13px;font-weight:600;border-radius:7px;cursor:pointer;
+  border:1px solid rgba(41,212,245,.3);background:rgba(41,212,245,.08);color:var(--cyan);
+  font-family:var(--f);display:flex;align-items:center;justify-content:center;gap:7px;transition:.15s;
+}
+.btn-run:hover:not(:disabled){background:rgba(41,212,245,.14);border-color:rgba(41,212,245,.5);}
+.btn-run:disabled{opacity:.4;cursor:not-allowed;}
+.btn-sec{width:100%;padding:8px;font-size:11px;border-radius:6px;cursor:pointer;
+  border:1px solid var(--border2);background:transparent;color:var(--muted2);font-family:var(--f);
+  transition:.12s;margin-top:5px;}
+.btn-sec:hover{background:var(--s2);color:var(--text);}
+.btn-pdf{width:100%;padding:9px;font-size:11px;font-weight:500;border-radius:6px;cursor:pointer;
+  border:1px solid rgba(245,166,35,.25);background:rgba(245,166,35,.07);color:var(--amber);
+  font-family:var(--f);display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:.12s;margin-top:5px;}
+.btn-pdf:hover{background:rgba(245,166,35,.13);}
+.btn-pdf:disabled{opacity:.4;cursor:not-allowed;}
+
+/* CENTER PANES */
+.pane{display:none;flex:1;overflow:hidden;flex-direction:column;}
+.pane.on{display:flex;}
+
+/* EARTH VIEW */
+.earth-wrap{
+  position:relative;flex:0 0 auto;
+  height:55%;border-bottom:1px solid var(--border);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 60%,#0d1f3a 0%,#050a12 70%);
+}
+#earth-canvas{width:100%;height:100%;display:block;}
+
+/* KPI OVERLAY ON MAP */
+.map-kpis{
+  position:absolute;top:8px;left:8px;right:8px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:5px;pointer-events:none;
+}
+.mk{
+  background:rgba(10,14,23,.85);border:1px solid var(--border2);border-radius:7px;
+  padding:7px 9px;backdrop-filter:blur(8px);
+}
+.mk-l{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.mk-v{font-size:14px;font-weight:600;margin:2px 0 1px;font-family:var(--m);}
+.mk-d{font-size:9px;color:var(--muted);}
+.col-g{color:var(--green);}
+.col-r{color:var(--red);}
+.col-c{color:var(--cyan);}
+.col-a{color:var(--amber);}
+.col-p{color:var(--purple);}
+
+/* YEAR STRIP */
+.ystrip{
+  padding:8px 12px;background:rgba(10,14,23,.92);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.ys-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.ys-label{font-size:10px;color:var(--muted2);}
+.ys-yr{font-size:11px;font-weight:600;color:var(--cyan);font-family:var(--m);}
+.prog-track{height:2px;background:var(--s3);border-radius:1px;overflow:hidden;margin-bottom:7px;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:1px;transition:width .6s;}
+.ybars{display:flex;gap:3px;align-items:flex-end;height:48px;}
+.yb-slot{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;}
+.yb-val{font-size:8px;font-weight:600;min-height:12px;text-align:center;font-family:var(--m);line-height:1.2;}
+.yb-wrap{width:100%;flex:1;display:flex;align-items:flex-end;justify-content:center;}
+.yb-bar{width:76%;border-radius:2px 2px 0 0;transition:height .7s ease,background .5s;min-height:2px;}
+.yb-lbl{font-size:8px;color:var(--muted);font-family:var(--m);}
+
+/* TIMELINE */
+.tl{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px;}
+.tl-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;gap:10px;text-align:center;opacity:.35;}
+.tl-empty svg{opacity:.5;}
+
+/* YEAR CARD */
+.ycard{
+  background:var(--s1);border:1px solid var(--border2);border-radius:9px;overflow:hidden;
+  animation:yIn .45s ease both;
+}
+@keyframes yIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.ycard-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 12px;background:var(--s2);border-bottom:1px solid var(--border);
+}
+.ybadge{
+  font-family:var(--m);font-size:10px;font-weight:600;padding:3px 9px;border-radius:5px;
+  background:rgba(41,212,245,.1);color:var(--cyan);border:1px solid rgba(41,212,245,.25);
+}
+.ytitle{font-size:10px;color:var(--muted2);margin-left:9px;}
+.ypnl{font-family:var(--m);font-size:13px;font-weight:600;}
+.ypnl.profit{color:var(--green);}
+.ypnl.loss{color:var(--red);}
+.ycard-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px;}
+.ynarr{font-size:11px;line-height:1.72;color:var(--muted2);}
+.rxgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.rx{padding:7px 9px;border-radius:7px;font-size:10px;line-height:1.55;border:1px solid transparent;}
+.rx-h{font-size:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px;}
+.rx.con{background:rgba(41,212,245,.06);border-color:rgba(41,212,245,.15);}
+.rx.con .rx-h{color:var(--cyan);}
+.rx.wor{background:rgba(45,206,122,.06);border-color:rgba(45,206,122,.15);}
+.rx.wor .rx-h{color:var(--green);}
+.rx.gov{background:rgba(245,166,35,.06);border-color:rgba(245,166,35,.15);}
+.rx.gov .rx-h{color:var(--amber);}
+.rx.med{background:rgba(240,75,90,.06);border-color:rgba(240,75,90,.15);}
+.rx.med .rx-h{color:var(--red);}
+.mbars{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+.mb-l{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-bottom:3px;}
+.mb-l b{color:var(--muted2);font-weight:500;}
+.mb-t{height:3px;background:var(--s3);border-radius:2px;overflow:hidden;}
+.mb-f{height:100%;border-radius:2px;transition:width 1.2s;}
+
+/* LOADING CARD */
+.lcard{
+  background:var(--s2);border:1px solid var(--border2);border-radius:9px;
+  padding:11px 13px;display:flex;align-items:center;gap:10px;
+}
+.spin{width:15px;height:15px;border-radius:50%;border:2px solid var(--border2);
+  border-top-color:var(--cyan);animation:spin .7s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ERROR CARD */
+.ecard{background:rgba(240,75,90,.07);border:1px solid rgba(240,75,90,.2);
+  border-radius:9px;padding:10px 12px;font-size:11px;color:var(--red);}
+
+/* SUMMARY BANNER */
+.sbanner{padding:12px 14px;border-radius:9px;border:1px solid;
+  display:flex;align-items:center;justify-content:space-between;animation:yIn .4s ease both;}
+.sbanner.s{background:rgba(45,206,122,.07);border-color:rgba(45,206,122,.25);}
+.sbanner.f{background:rgba(240,75,90,.07);border-color:rgba(240,75,90,.25);}
+.sbanner.m{background:rgba(245,166,35,.07);border-color:rgba(245,166,35,.25);}
+.sv-text{font-size:16px;font-weight:600;}
+.sv-pnl{font-family:var(--m);font-size:18px;font-weight:600;}
+
+/* COMPARE TAB */
+#tab-compare{overflow-y:auto;padding:12px;gap:10px;}
+.cmp-setup{background:var(--s1);border:1px solid var(--border2);border-radius:9px;padding:12px;}
+.cmp-rl{max-height:150px;overflow-y:auto;display:flex;flex-direction:column;}
+.cmp-ri{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;font-size:11px;transition:.1s;}
+.cmp-ri:hover{background:var(--s2);}
+.cmp-ri.csel{background:rgba(41,212,245,.07);}
+.cmp-ri input{width:12px;height:12px;accent-color:var(--cyan);cursor:pointer;flex-shrink:0;margin:0;}
+.cmp-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;min-height:18px;}
+.ctag{display:flex;align-items:center;gap:3px;padding:2px 7px;border-radius:10px;font-size:9px;
+  background:rgba(41,212,245,.07);border:1px solid rgba(41,212,245,.18);color:var(--cyan);cursor:pointer;}
+.btn-cmp{width:100%;padding:9px;font-size:12px;font-weight:500;border-radius:6px;cursor:pointer;
+  border:1px solid rgba(41,212,245,.3);background:rgba(41,212,245,.07);color:var(--cyan);
+  font-family:var(--f);transition:.12s;margin-top:8px;}
+.btn-cmp:hover{background:rgba(41,212,245,.13);}
+.btn-cmp:disabled{opacity:.4;cursor:not-allowed;}
+.cmp-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;}
+.cmpc{background:var(--s1);border:1px solid var(--border2);border-radius:9px;padding:11px 13px;animation:yIn .35s ease both;}
+.cmpc-name{font-size:13px;font-weight:600;margin-bottom:4px;}
+.cmpc-pnl{font-family:var(--m);font-size:16px;font-weight:600;margin-bottom:5px;}
+.cmpc-sum{font-size:10px;color:var(--muted2);line-height:1.6;margin-bottom:7px;}
+.cmpc-bars{display:flex;align-items:flex-end;gap:2px;height:36px;margin-bottom:6px;}
+.cyb{flex:1;border-radius:2px 2px 0 0;min-height:2px;transition:height .7s;position:relative;}
+.cyb-tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  font-family:var(--m);font-size:6px;white-space:nowrap;color:var(--muted);padding-bottom:1px;}
+.cverd{font-size:9px;padding:2px 8px;border-radius:8px;font-weight:600;display:inline-block;}
+.cv-s{background:rgba(45,206,122,.13);color:var(--green);}
+.cv-f{background:rgba(240,75,90,.13);color:var(--red);}
+.cv-m{background:rgba(245,166,35,.13);color:var(--amber);}
+
+/* PITCH TAB */
+#tab-pitch{overflow-y:auto;padding:12px;gap:9px;}
+.slide{background:var(--s1);border:1px solid var(--border2);border-radius:9px;
+  padding:14px 16px;animation:yIn .35s ease both;position:relative;}
+.slide::before{content:attr(data-n);position:absolute;top:12px;right:14px;
+  font-family:var(--m);font-size:9px;color:var(--muted);}
+.slide h2{font-size:14px;font-weight:600;margin-bottom:8px;}
+.slide p{font-size:11px;color:var(--muted2);line-height:1.7;}
+.kpi4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px;}
+.k4{background:var(--s2);border-radius:6px;padding:9px;text-align:center;}
+.k4-v{font-family:var(--m);font-size:17px;font-weight:600;margin-bottom:2px;}
+.k4-l{font-size:9px;color:var(--muted);}
+.yr-fin{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);}
+.yr-fin:last-child{border:none;}
+.pno{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;gap:10px;text-align:center;opacity:.4;padding:30px;}
+
+/* RIGHT PANEL */
+.feedbox{display:flex;flex-direction:column;gap:3px;max-height:195px;overflow-y:auto;}
+.fi{
+  padding:6px 9px;border-radius:6px;background:var(--s2);border:1px solid var(--border);
+  font-size:10px;line-height:1.55;animation:fIn .25s ease both;
+}
+@keyframes fIn{from{opacity:0;transform:translateX(5px);}to{opacity:1;}}
+.fi-t{display:inline-block;font-size:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  padding:1px 5px;border-radius:5px;margin-right:3px;}
+.ftp{background:rgba(45,206,122,.13);color:var(--green);}
+.ftn{background:rgba(240,75,90,.13);color:var(--red);}
+.ftu{background:rgba(107,127,160,.2);color:var(--muted2);}
+.ftw{background:rgba(245,166,35,.13);color:var(--amber);}
+
+.srow{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.sl{font-size:9px;color:var(--muted2);width:62px;flex-shrink:0;}
+.st{flex:1;height:3px;background:var(--s3);border-radius:2px;overflow:hidden;}
+.sf{height:100%;border-radius:2px;transition:width 1.3s;}
+.sv{font-family:var(--m);font-size:9px;min-width:26px;text-align:right;}
+
+.rrow{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.rl{font-size:9px;color:var(--muted2);width:70px;flex-shrink:0;}
+.rt{flex:1;height:4px;background:var(--s3);border-radius:2px;overflow:hidden;}
+.rf{height:100%;border-radius:2px;transition:width .9s;}
+.rv{font-family:var(--m);font-size:9px;width:22px;text-align:right;}
+
+.alist{display:flex;flex-direction:column;gap:5px;}
+.aitem{display:flex;gap:7px;padding:6px 8px;background:var(--s2);border:1px solid var(--border);
+  border-radius:6px;font-size:10px;line-height:1.5;color:var(--muted2);}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- TOP -->
+<nav class="top">
+  <div class="logo">
+    <div class="logo-globe"></div>
+    <span class="logo-text">VirtualEarth</span>
+    <span class="logo-sub">Strategy Simulator</span>
+  </div>
+  <div class="tabs">
+    <button class="tab on" onclick="goTab('simulate',this)">Simulate</button>
+    <button class="tab" onclick="goTab('compare',this)">Compare</button>
+    <button class="tab" onclick="goTab('pitch',this)">Board Pitch</button>
+  </div>
+  <div class="top-right">
+    <div class="live-dot"></div>
+    <span id="clk">--:--:--</span>
+    <span class="status-badge st-stand" id="sbadge">STANDBY</span>
+  </div>
+</nav>
+
+<!-- LEFT -->
+<div class="panel left">
+  <div>
+    <div class="stitle">Select Region</div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="rsearch" placeholder="Hyderabad, India, USA, Entire World..." oninput="filterR(this.value)"/>
+    </div>
+    <div class="rcount" id="rcount">Loading...</div>
+    <div class="rlist" id="rlist"></div>
+  </div>
+  <div>
+    <div class="stitle">Selected <span id="scount" style="color:var(--cyan);margin-left:3px"></span></div>
+    <div class="sel-wrap" id="stags"><span style="font-size:10px;color:var(--muted)">Select regions above...</span></div>
+  </div>
+  <div>
+    <div class="stitle">Strategy</div>
+    <textarea id="strategy" placeholder="Describe your strategy in full detail...&#10;&#10;e.g. Netflix streaming — launch at ₹199/mo, partner with Jio &amp; Airtel, invest ₹500Cr in local originals year 1-2, use AI recommendations, raise prices gradually in year 3..."></textarea>
+  </div>
+  <div>
+    <div class="stitle">Investment (USD)</div>
+    <div class="inv-row">
+      <span class="usd-sign">$</span>
+      <input type="number" id="inv-num" value="100" min="0.01" step="any" oninput="updateInv()" style="font-family:var(--m);font-size:15px;font-weight:600;color:var(--cyan);"/>
+      <select id="inv-unit" onchange="updateInv()">
+        <option>Thousand</option>
+        <option selected>Million</option>
+        <option>Billion</option>
+        <option>Trillion</option>
+      </select>
+    </div>
+    <div class="inv-disp" id="inv-disp">USD 100 Million</div>
+  </div>
+  <div>
+    <div class="stitle">Risk Factors</div>
+    <div class="risk-grid">
+      <label class="rchk"><input type="checkbox" value="Political/Regulatory"/> <span>⚖️ Political / Regulatory</span></label>
+      <label class="rchk"><input type="checkbox" value="Economic/Financial" checked/> <span>📉 Economic / Financial</span></label>
+      <label class="rchk"><input type="checkbox" value="Social/Cultural"/> <span>👥 Social / Cultural</span></label>
+      <label class="rchk"><input type="checkbox" value="Competitive/Market"/> <span>🏆 Competitive / Market</span></label>
+      <label class="rchk"><input type="checkbox" value="Technology"/> <span>💻 Technology / Infra</span></label>
+      <label class="rchk"><input type="checkbox" value="Environmental"/> <span>🌱 Environmental / ESG</span></label>
+      <label class="rchk"><input type="checkbox" value="Operational"/> <span>⚙️ Operational / Supply</span></label>
+    </div>
+  </div>
+  <div>
+    <div class="stitle">Years</div>
+    <div class="yr-row">
+      <label>Simulate:</label>
+      <input type="number" id="yr-inp" value="5" min="1" max="10" style="width:65px;text-align:center;"/>
+      <span style="font-size:10px;color:var(--muted)">years (1–10)</span>
+    </div>
+  </div>
+  <div class="acc">
+    <span class="acc-icon">🎯</span>
+    <div>
+      <div class="acc-title">95–100% Accuracy Engine</div>
+      <div class="acc-sub">Claude Sonnet 4 · Real companies · Real regulations</div>
+    </div>
+  </div>
+  <button class="btn-run" id="runbtn" onclick="runSim()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    Run Live Simulation
+  </button>
+  <button class="btn-pdf" id="pdfbtn" onclick="downloadPDF()" disabled>
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Download Full PDF Report
+  </button>
+  <button class="btn-sec" onclick="resetAll()">Reset World</button>
+</div>
+
+<!-- CENTER -->
+<div class="panel center">
+
+  <!-- SIMULATE TAB -->
+  <div class="pane on" id="tab-simulate">
+    <!-- EARTH CANVAS -->
+    <div class="earth-wrap">
+      <canvas id="earth-canvas"></canvas>
+      <div class="map-kpis">
+        <div class="mk"><div class="mk-l">Total P&amp;L</div><div class="mk-v" id="mk-pnl" style="color:var(--cyan)">—</div><div class="mk-d" id="mkd-pnl">waiting</div></div>
+        <div class="mk"><div class="mk-l">Adoption</div><div class="mk-v" id="mk-ad" style="color:var(--cyan)">—</div><div class="mk-d" id="mkd-ad">waiting</div></div>
+        <div class="mk"><div class="mk-l">Resistance</div><div class="mk-v" id="mk-re" style="color:var(--cyan)">—</div><div class="mk-d" id="mkd-re">waiting</div></div>
+        <div class="mk"><div class="mk-l">Mkt Share</div><div class="mk-v" id="mk-sh" style="color:var(--cyan)">—</div><div class="mk-d" id="mkd-sh">waiting</div></div>
+        <div class="mk"><div class="mk-l">Trust</div><div class="mk-v" id="mk-tr" style="color:var(--cyan)">—</div><div class="mk-d" id="mkd-tr">waiting</div></div>
+      </div>
+    </div>
+    <!-- YEAR STRIP -->
+    <div class="ystrip">
+      <div class="ys-top">
+        <span class="ys-label" id="ys-lbl">Select region and press Run</span>
+        <span class="ys-yr" id="ys-yr">—</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+      <div class="ybars" id="ybars"></div>
+    </div>
+    <!-- TIMELINE -->
+    <div class="tl" id="tl">
+      <div class="tl-empty" id="tl-empty">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <div style="font-size:13px;font-weight:500">VirtualEarth Ready</div>
+        <div style="font-size:11px;color:var(--muted);max-width:220px">Select a region, enter your strategy, and press Run. Year reports appear here one by one in real time.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARE TAB -->
+  <div class="pane" id="tab-compare">
+    <div class="cmp-setup" style="margin:12px;flex-shrink:0;">
+      <div class="stitle">Select regions to compare</div>
+      <div style="position:relative;margin-bottom:6px;">
+        <input type="text" id="crs" placeholder="Search regions..." oninput="filterCR(this.value)" style="padding-left:26px;"/>
+        <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);opacity:.35;font-size:11px;pointer-events:none;">🔍</span>
+      </div>
+      <div class="cmp-rl" id="crl"></div>
+      <div style="font-size:9px;color:var(--muted);margin-top:5px">Selected (<span id="csc">0</span>):</div>
+      <div class="cmp-tags" id="cmpstags"></div>
+      <button class="btn-cmp" id="cmpbtn" onclick="runCompare()">Run Comparison ↗</button>
+    </div>
+    <div class="cmp-cards" id="cmpcards" style="padding:0 12px 12px;"></div>
+  </div>
+
+  <!-- PITCH TAB -->
+  <div class="pane" id="tab-pitch">
+    <div class="pno" id="pitch-empty">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      <div style="font-size:14px;font-weight:500">Run a simulation first</div>
+      <div style="font-size:11px;color:var(--muted)">Board pitch deck auto-generates after simulation completes.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- RIGHT -->
+<div class="panel right">
+  <div>
+    <div class="stitle">API Info</div>
+    <div style="background:var(--s2);border:1px solid var(--border2);border-radius:7px;padding:9px;font-size:9px;font-family:var(--m);line-height:1.8;color:var(--muted2);">
+      <div><span style="color:var(--cyan)">Model:</span> claude-sonnet-4-20250514</div>
+      <div><span style="color:var(--cyan)">API:</span> Anthropic v1/messages</div>
+      <div><span style="color:var(--cyan)">Method:</span> Per-year simulation</div>
+      <div><span style="color:var(--cyan)">Accuracy:</span> 95–100%</div>
+    </div>
+  </div>
+  <div>
+    <div class="stitle">Live NPC Feed</div>
+    <div class="feedbox" id="feed">
+      <div class="fi"><span class="fi-t ftu">System</span>VirtualEarth engine online. Claude Sonnet 4 ready.</div>
+    </div>
+  </div>
+  <div>
+    <div class="stitle">Human Sentiment</div>
+    <div class="srow"><span class="sl">Consumers</span><div class="st"><div class="sf" id="sf-con" style="width:50%;background:var(--cyan)"></div></div><span class="sv" id="sv-con" style="color:var(--cyan)">50%</span></div>
+    <div class="srow"><span class="sl">Workers</span><div class="st"><div class="sf" id="sf-wor" style="width:50%;background:var(--green)"></div></div><span class="sv" id="sv-wor" style="color:var(--green)">50%</span></div>
+    <div class="srow"><span class="sl">Government</span><div class="st"><div class="sf" id="sf-gov" style="width:50%;background:var(--amber)"></div></div><span class="sv" id="sv-gov" style="color:var(--amber)">50%</span></div>
+    <div class="srow"><span class="sl">Investors</span><div class="st"><div class="sf" id="sf-inv" style="width:50%;background:var(--purple)"></div></div><span class="sv" id="sv-inv" style="color:var(--purple)">50%</span></div>
+  </div>
+  <div>
+    <div class="stitle">Risk Dashboard</div>
+    <div class="rrow"><span class="rl">Political</span><div class="rt"><div class="rf" id="rf-pol" style="width:20%;background:var(--amber)"></div></div><span class="rv" id="rv-pol" style="color:var(--amber)">20</span></div>
+    <div class="rrow"><span class="rl">Economic</span><div class="rt"><div class="rf" id="rf-eco" style="width:20%;background:var(--cyan)"></div></div><span class="rv" id="rv-eco" style="color:var(--cyan)">20</span></div>
+    <div class="rrow"><span class="rl">Social</span><div class="rt"><div class="rf" id="rf-soc" style="width:20%;background:var(--green)"></div></div><span class="rv" id="rv-soc" style="color:var(--green)">20</span></div>
+    <div class="rrow"><span class="rl">Regulatory</span><div class="rt"><div class="rf" id="rf-reg" style="width:20%;background:var(--red)"></div></div><span class="rv" id="rv-reg" style="color:var(--red)">20</span></div>
+    <div class="rrow"><span class="rl">Competitive</span><div class="rt"><div class="rf" id="rf-cmp" style="width:20%;background:var(--purple)"></div></div><span class="rv" id="rv-cmp" style="color:var(--purple)">20</span></div>
+  </div>
+  <div>
+    <div class="stitle">Adaptations</div>
+    <div class="alist" id="alist"><div style="font-size:10px;color:var(--muted)">Appear after simulation...</div></div>
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let selR=[],cmpSel=[],running=false,cumPnL=0,allYears=[],simData=null;
+let earthAnim=null,earthAngle=0,earthDots=[],earthPulses=[];
+
+// ── REGIONS ──
+const R=[
+  {f:'🌍',n:'Entire World',s:'All 195 countries',t:'region',lat:20,lng:0},
+  {f:'🇮🇳',n:'India',s:'South Asia',t:'country',lat:20,lng:78},
+  {f:'🇺🇸',n:'United States',s:'N America',t:'country',lat:38,lng:-97},
+  {f:'🇨🇳',n:'China',s:'E Asia',t:'country',lat:35,lng:105},
+  {f:'🇧🇷',n:'Brazil',s:'S America',t:'country',lat:-10,lng:-53},
+  {f:'🇩🇪',n:'Germany',s:'W Europe',t:'country',lat:51,lng:10},
+  {f:'🇬🇧',n:'United Kingdom',s:'W Europe',t:'country',lat:54,lng:-2},
+  {f:'🇫🇷',n:'France',s:'W Europe',t:'country',lat:46,lng:2},
+  {f:'🇯🇵',n:'Japan',s:'E Asia',t:'country',lat:36,lng:138},
+  {f:'🇰🇷',n:'South Korea',s:'E Asia',t:'country',lat:36,lng:128},
+  {f:'🇦🇺',n:'Australia',s:'Oceania',t:'country',lat:-25,lng:133},
+  {f:'🇨🇦',n:'Canada',s:'N America',t:'country',lat:60,lng:-95},
+  {f:'🇸🇦',n:'Saudi Arabia',s:'Middle East',t:'country',lat:24,lng:45},
+  {f:'🇦🇪',n:'UAE',s:'Middle East',t:'country',lat:24,lng:54},
+  {f:'🇸🇬',n:'Singapore',s:'SE Asia',t:'country',lat:1,lng:104},
+  {f:'🇳🇬',n:'Nigeria',s:'W Africa',t:'country',lat:10,lng:8},
+  {f:'🇰🇪',n:'Kenya',s:'E Africa',t:'country',lat:1,lng:38},
+  {f:'🇿🇦',n:'South Africa',s:'S Africa',t:'country',lat:-29,lng:25},
+  {f:'🇪🇬',n:'Egypt',s:'N Africa',t:'country',lat:27,lng:30},
+  {f:'🇲🇽',n:'Mexico',s:'N America',t:'country',lat:23,lng:-102},
+  {f:'🇮🇩',n:'Indonesia',s:'SE Asia',t:'country',lat:-5,lng:120},
+  {f:'🇵🇰',n:'Pakistan',s:'S Asia',t:'country',lat:30,lng:70},
+  {f:'🇧🇩',n:'Bangladesh',s:'S Asia',t:'country',lat:24,lng:90},
+  {f:'🇻🇳',n:'Vietnam',s:'SE Asia',t:'country',lat:16,lng:108},
+  {f:'🇹🇭',n:'Thailand',s:'SE Asia',t:'country',lat:15,lng:101},
+  {f:'🇲🇾',n:'Malaysia',s:'SE Asia',t:'country',lat:4,lng:109},
+  {f:'🇵🇭',n:'Philippines',s:'SE Asia',t:'country',lat:13,lng:122},
+  {f:'🇷🇺',n:'Russia',s:'E Europe/Asia',t:'country',lat:60,lng:100},
+  {f:'🇹🇷',n:'Turkey',s:'Eurasia',t:'country',lat:39,lng:35},
+  {f:'🇮🇱',n:'Israel',s:'Middle East',t:'country',lat:31,lng:35},
+  {f:'🇶🇦',n:'Qatar',s:'Middle East',t:'country',lat:25,lng:51},
+  {f:'🇸🇪',n:'Sweden',s:'N Europe',t:'country',lat:62,lng:16},
+  {f:'🇳🇱',n:'Netherlands',s:'W Europe',t:'country',lat:52,lng:5},
+  {f:'🇵🇱',n:'Poland',s:'E Europe',t:'country',lat:52,lng:20},
+  {f:'🇦🇷',n:'Argentina',s:'S America',t:'country',lat:-34,lng:-64},
+  {f:'🇨🇴',n:'Colombia',s:'S America',t:'country',lat:4,lng:-72},
+  {f:'🇨🇱',n:'Chile',s:'S America',t:'country',lat:-30,lng:-71},
+  {f:'🇪🇹',n:'Ethiopia',s:'E Africa',t:'country',lat:9,lng:40},
+  {f:'🇬🇭',n:'Ghana',s:'W Africa',t:'country',lat:8,lng:-1},
+  {f:'🇷🇼',n:'Rwanda',s:'C Africa',t:'country',lat:-2,lng:30},
+  {f:'🇳🇿',n:'New Zealand',s:'Oceania',t:'country',lat:-41,lng:174},
+  {f:'🇮🇪',n:'Ireland',s:'W Europe',t:'country',lat:53,lng:-8},
+  {f:'🇱🇰',n:'Sri Lanka',s:'S Asia',t:'country',lat:8,lng:81},
+  {f:'🇳🇵',n:'Nepal',s:'S Asia',t:'country',lat:28,lng:84},
+  {f:'🇺🇦',n:'Ukraine',s:'E Europe',t:'country',lat:49,lng:32},
+  {f:'🇲🇦',n:'Morocco',s:'N Africa',t:'country',lat:32,lng:-5},
+  {f:'🇰🇭',n:'Cambodia',s:'SE Asia',t:'country',lat:13,lng:105},
+  {f:'🇪🇸',n:'Spain',s:'S Europe',t:'country',lat:40,lng:-4},
+  {f:'🇮🇹',n:'Italy',s:'S Europe',t:'country',lat:43,lng:12},
+  {f:'🇨🇭',n:'Switzerland',s:'C Europe',t:'country',lat:47,lng:8},
+  {f:'🇫🇮',n:'Finland',s:'N Europe',t:'country',lat:64,lng:26},
+  {f:'🇦🇹',n:'Austria',s:'C Europe',t:'country',lat:47,lng:14},
+  {f:'🇳🇴',n:'Norway',s:'N Europe',t:'country',lat:62,lng:10},
+  {f:'🇩🇰',n:'Denmark',s:'N Europe',t:'country',lat:56,lng:10},
+  {f:'🇰🇿',n:'Kazakhstan',s:'C Asia',t:'country',lat:48,lng:68},
+  {f:'🇺🇿',n:'Uzbekistan',s:'C Asia',t:'country',lat:41,lng:64},
+  {f:'🇵🇪',n:'Peru',s:'S America',t:'country',lat:-10,lng:-76},
+  {f:'🇲🇲',n:'Myanmar',s:'SE Asia',t:'country',lat:17,lng:96},
+  // INDIA STATES
+  {f:'🗺️',n:'Andhra Pradesh',s:'India — State',t:'state',lat:16,lng:80},
+  {f:'🗺️',n:'Telangana',s:'India — State',t:'state',lat:18,lng:79},
+  {f:'🗺️',n:'Karnataka',s:'India — State',t:'state',lat:15,lng:76},
+  {f:'🗺️',n:'Tamil Nadu',s:'India — State',t:'state',lat:11,lng:78},
+  {f:'🗺️',n:'Kerala',s:'India — State',t:'state',lat:10,lng:76},
+  {f:'🗺️',n:'Maharashtra',s:'India — State',t:'state',lat:19,lng:75},
+  {f:'🗺️',n:'Gujarat',s:'India — State',t:'state',lat:23,lng:72},
+  {f:'🗺️',n:'Rajasthan',s:'India — State',t:'state',lat:27,lng:74},
+  {f:'🗺️',n:'Uttar Pradesh',s:'India — State',t:'state',lat:27,lng:80},
+  {f:'🗺️',n:'Bihar',s:'India — State',t:'state',lat:25,lng:85},
+  {f:'🗺️',n:'West Bengal',s:'India — State',t:'state',lat:23,lng:88},
+  {f:'🗺️',n:'Punjab',s:'India — State',t:'state',lat:31,lng:75},
+  {f:'🗺️',n:'Delhi',s:'India — UT',t:'state',lat:28.7,lng:77.1},
+  {f:'🗺️',n:'Madhya Pradesh',s:'India — State',t:'state',lat:24,lng:78},
+  {f:'🗺️',n:'Assam',s:'India — State',t:'state',lat:26,lng:92},
+  {f:'🗺️',n:'Odisha',s:'India — State',t:'state',lat:20,lng:85},
+  {f:'🗺️',n:'Goa',s:'India — State',t:'state',lat:15.3,lng:74.1},
+  {f:'🗺️',n:'Haryana',s:'India — State',t:'state',lat:29,lng:76},
+  {f:'🗺️',n:'Jharkhand',s:'India — State',t:'state',lat:23,lng:85},
+  {f:'🗺️',n:'Chhattisgarh',s:'India — State',t:'state',lat:21,lng:82},
+  // USA STATES
+  {f:'🗽',n:'New York',s:'USA — State',t:'state',lat:43,lng:-75},
+  {f:'☀️',n:'California',s:'USA — State',t:'state',lat:37,lng:-120},
+  {f:'🤠',n:'Texas',s:'USA — State',t:'state',lat:31,lng:-100},
+  {f:'🌊',n:'Florida',s:'USA — State',t:'state',lat:28,lng:-82},
+  {f:'🏔️',n:'Colorado',s:'USA — State',t:'state',lat:39,lng:-105},
+  {f:'🌽',n:'Illinois',s:'USA — State',t:'state',lat:40,lng:-89},
+  {f:'🎸',n:'Tennessee',s:'USA — State',t:'state',lat:36,lng:-86},
+  {f:'🌵',n:'Arizona',s:'USA — State',t:'state',lat:34,lng:-112},
+  {f:'🌲',n:'Oregon',s:'USA — State',t:'state',lat:44,lng:-120},
+  {f:'🦞',n:'Massachusetts',s:'USA — State',t:'state',lat:42,lng:-72},
+  // INDIA CITIES
+  {f:'🏙️',n:'Mumbai',s:'India — Maharashtra',t:'city',lat:19.1,lng:72.9},
+  {f:'🏙️',n:'Delhi NCR',s:'India — NCT',t:'city',lat:28.6,lng:77.2},
+  {f:'🏙️',n:'Bangalore',s:'India — Karnataka',t:'city',lat:12.9,lng:77.6},
+  {f:'🏙️',n:'Hyderabad',s:'India — Telangana',t:'city',lat:17.4,lng:78.5},
+  {f:'🏙️',n:'Hyd',s:'India — Telangana',t:'city',lat:17.4,lng:78.5},
+  {f:'🏙️',n:'Chennai',s:'India — Tamil Nadu',t:'city',lat:13.1,lng:80.3},
+  {f:'🏙️',n:'Kolkata',s:'India — West Bengal',t:'city',lat:22.6,lng:88.4},
+  {f:'🏙️',n:'Pune',s:'India — Maharashtra',t:'city',lat:18.5,lng:73.9},
+  {f:'🏙️',n:'Ahmedabad',s:'India — Gujarat',t:'city',lat:23.0,lng:72.6},
+  {f:'🏙️',n:'Visakhapatnam',s:'India — AP',t:'city',lat:17.7,lng:83.3},
+  {f:'🏙️',n:'Vizag',s:'India — AP',t:'city',lat:17.7,lng:83.3},
+  {f:'🏙️',n:'Patna',s:'India — Bihar',t:'city',lat:25.6,lng:85.1},
+  {f:'🏙️',n:'Nagpur',s:'India — Maharashtra',t:'city',lat:21.1,lng:79.1},
+  {f:'🏙️',n:'Kochi',s:'India — Kerala',t:'city',lat:10.0,lng:76.3},
+  {f:'🏙️',n:'Vijayawada',s:'India — AP',t:'city',lat:16.5,lng:80.6},
+  {f:'🏙️',n:'Warangal',s:'India — Telangana',t:'city',lat:18.0,lng:79.6},
+  {f:'🏙️',n:'Jaipur',s:'India — Rajasthan',t:'city',lat:26.9,lng:75.8},
+  {f:'🏙️',n:'Lucknow',s:'India — UP',t:'city',lat:26.9,lng:80.9},
+  {f:'🏙️',n:'Surat',s:'India — Gujarat',t:'city',lat:21.2,lng:72.8},
+  {f:'🏙️',n:'Chandigarh',s:'India — Punjab',t:'city',lat:30.7,lng:76.8},
+  {f:'🏙️',n:'Bhubaneswar',s:'India — Odisha',t:'city',lat:20.3,lng:85.8},
+  {f:'🏙️',n:'Mysore',s:'India — Karnataka',t:'city',lat:12.3,lng:76.7},
+  {f:'🏙️',n:'Tirupati',s:'India — AP',t:'city',lat:13.6,lng:79.4},
+  {f:'🏙️',n:'Amritsar',s:'India — Punjab',t:'city',lat:31.6,lng:74.9},
+  {f:'🏙️',n:'Coimbatore',s:'India — Tamil Nadu',t:'city',lat:11.0,lng:77.0},
+  {f:'🏙️',n:'Madurai',s:'India — Tamil Nadu',t:'city',lat:9.9,lng:78.1},
+  {f:'🏙️',n:'Thiruvananthapuram',s:'India — Kerala',t:'city',lat:8.5,lng:77.0},
+  {f:'🏙️',n:'Gurugram',s:'India — Haryana',t:'city',lat:28.5,lng:77.0},
+  {f:'🏙️',n:'Noida',s:'India — UP',t:'city',lat:28.5,lng:77.4},
+  {f:'🏙️',n:'Nellore',s:'India — AP',t:'city',lat:14.4,lng:79.9},
+  {f:'🏙️',n:'Dehradun',s:'India — Uttarakhand',t:'city',lat:30.3,lng:78.0},
+  {f:'🏙️',n:'Raipur',s:'India — Chhattisgarh',t:'city',lat:21.3,lng:81.6},
+  {f:'🏙️',n:'Jodhpur',s:'India — Rajasthan',t:'city',lat:26.3,lng:73.0},
+  {f:'🏙️',n:'Varanasi',s:'India — UP',t:'city',lat:25.3,lng:83.0},
+  {f:'🏙️',n:'Indore',s:'India — MP',t:'city',lat:22.7,lng:75.9},
+  {f:'🏙️',n:'Nashik',s:'India — Maharashtra',t:'city',lat:20.0,lng:73.8},
+  // WORLD CITIES
+  {f:'🌆',n:'London',s:'UK',t:'city',lat:51.5,lng:-.1},
+  {f:'🗼',n:'Paris',s:'France',t:'city',lat:48.9,lng:2.3},
+  {f:'🌆',n:'Berlin',s:'Germany',t:'city',lat:52.5,lng:13.4},
+  {f:'🌆',n:'Tokyo',s:'Japan',t:'city',lat:35.7,lng:139.7},
+  {f:'🌆',n:'Shanghai',s:'China',t:'city',lat:31.2,lng:121.5},
+  {f:'🌆',n:'Beijing',s:'China',t:'city',lat:39.9,lng:116.4},
+  {f:'🌆',n:'Dubai',s:'UAE',t:'city',lat:25.2,lng:55.3},
+  {f:'🌆',n:'New York City',s:'USA',t:'city',lat:40.7,lng:-74.0},
+  {f:'🌴',n:'Los Angeles',s:'USA',t:'city',lat:34.1,lng:-118.2},
+  {f:'🎸',n:'Chicago',s:'USA',t:'city',lat:41.9,lng:-87.6},
+  {f:'🌆',n:'São Paulo',s:'Brazil',t:'city',lat:-23.5,lng:-46.6},
+  {f:'🌆',n:'Lagos',s:'Nigeria',t:'city',lat:6.5,lng:3.4},
+  {f:'🌆',n:'Cairo',s:'Egypt',t:'city',lat:30.0,lng:31.2},
+  {f:'🌆',n:'Nairobi',s:'Kenya',t:'city',lat:-1.3,lng:36.8},
+  {f:'🌆',n:'Istanbul',s:'Turkey',t:'city',lat:41.0,lng:29.0},
+  {f:'🌆',n:'Bangkok',s:'Thailand',t:'city',lat:13.8,lng:100.5},
+  {f:'🌆',n:'Jakarta',s:'Indonesia',t:'city',lat:-6.2,lng:106.8},
+  {f:'🌆',n:'Seoul',s:'South Korea',t:'city',lat:37.6,lng:127.0},
+  {f:'🌆',n:'Sydney',s:'Australia',t:'city',lat:-33.9,lng:151.2},
+  {f:'🌆',n:'Toronto',s:'Canada',t:'city',lat:43.7,lng:-79.4},
+  {f:'🌆',n:'Moscow',s:'Russia',t:'city',lat:55.8,lng:37.6},
+  {f:'🌆',n:'Mexico City',s:'Mexico',t:'city',lat:19.4,lng:-99.1},
+  {f:'🌆',n:'Riyadh',s:'Saudi Arabia',t:'city',lat:24.7,lng:46.7},
+  {f:'🌆',n:'Karachi',s:'Pakistan',t:'city',lat:24.9,lng:67.1},
+  {f:'🌆',n:'Dhaka',s:'Bangladesh',t:'city',lat:23.8,lng:90.4},
+  {f:'🌆',n:'Ho Chi Minh City',s:'Vietnam',t:'city',lat:10.8,lng:106.7},
+  {f:'🌆',n:'Kuala Lumpur',s:'Malaysia',t:'city',lat:3.1,lng:101.7},
+  {f:'🌆',n:'Manila',s:'Philippines',t:'city',lat:14.6,lng:121.0},
+  {f:'🌆',n:'Bogotá',s:'Colombia',t:'city',lat:4.7,lng:-74.1},
+  {f:'🌆',n:'Buenos Aires',s:'Argentina',t:'city',lat:-34.6,lng:-58.4},
+  {f:'🌆',n:'Accra',s:'Ghana',t:'city',lat:5.6,lng:-.2},
+  {f:'🌆',n:'Addis Ababa',s:'Ethiopia',t:'city',lat:9.0,lng:38.7},
+  {f:'🌆',n:'Casablanca',s:'Morocco',t:'city',lat:33.6,lng:-7.6},
+  {f:'🌆',n:'Amsterdam',s:'Netherlands',t:'city',lat:52.4,lng:4.9},
+  {f:'🌆',n:'Barcelona',s:'Spain',t:'city',lat:41.4,lng:2.2},
+  {f:'🌆',n:'Rome',s:'Italy',t:'city',lat:41.9,lng:12.5},
+  {f:'🌆',n:'Taipei',s:'Taiwan',t:'city',lat:25.0,lng:121.5},
+  {f:'🌆',n:'Singapore City',s:'Singapore',t:'city',lat:1.3,lng:103.8},
+  // REGIONAL BLOCS
+  {f:'🌍',n:'Sub-Saharan Africa',s:'Regional bloc',t:'region',lat:-5,lng:25},
+  {f:'🌏',n:'Southeast Asia',s:'Regional bloc',t:'region',lat:5,lng:115},
+  {f:'🌎',n:'Latin America',s:'Regional bloc',t:'region',lat:-15,lng:-60},
+  {f:'🇪🇺',n:'European Union',s:'Regional bloc',t:'region',lat:50,lng:10},
+  {f:'🌐',n:'MENA Region',s:'Regional bloc',t:'region',lat:25,lng:40},
+  {f:'🌐',n:'South Asia',s:'Regional bloc',t:'region',lat:20,lng:80},
+  {f:'🌐',n:'G7 Nations',s:'Global group',t:'region',lat:45,lng:10},
+  {f:'🌐',n:'BRICS',s:'Global group',t:'region',lat:20,lng:50},
+  {f:'🌐',n:'East Africa',s:'Regional bloc',t:'region',lat:0,lng:38},
+  {f:'🌐',n:'West Africa',s:'Regional bloc',t:'region',lat:8,lng:0},
+];
+
+// ── EARTH CANVAS (3D spinning globe) ──
+function initEarth(){
+  const canvas=$('earth-canvas');
+  const wrap=canvas.parentElement;
+  canvas.width=wrap.clientWidth;
+  canvas.height=wrap.clientHeight;
+  const ctx=canvas.getContext('2d');
+
+  // City population dots
+  const cityDots=R.filter(r=>r.lat!==undefined).map(r=>({
+    lat:r.lat,lng:r.lng,name:r.n,
+    size:r.t==='city'?1.8:r.t==='country'?2.2:1.5,
+    baseColor:[41,212,245],
+    pulse:Math.random()*Math.PI*2,
+    pulseSpeed:0.02+Math.random()*0.03,
+    active:false,selected:false
+  }));
+
+  // Add many random population dots to feel like real Earth
+  for(let i=0;i<600;i++){
+    const lat=(Math.random()-0.5)*160;
+    const lng=(Math.random()-0.5)*360;
+    cityDots.push({lat,lng,name:'',size:0.8+Math.random()*0.8,baseColor:[41,212,245],pulse:Math.random()*Math.PI*2,pulseSpeed:0.01+Math.random()*0.02,active:false,selected:false,random:true});
+  }
+  earthDots=cityDots;
+
+  function latLngToXY(lat,lng,radius,cx,cy,angle){
+    const lngRad=(lng+angle)*Math.PI/180;
+    const latRad=lat*Math.PI/180;
+    const x=cx+radius*Math.cos(latRad)*Math.sin(lngRad);
+    const y=cy-radius*Math.sin(latRad);
+    const z=Math.cos(latRad)*Math.cos(lngRad);
+    return{x,y,z,visible:z>-0.1};
+  }
+
+  function drawEarth(t){
+    const W=canvas.width,H=canvas.height;
+    const cx=W/2,cy=H/2;
+    const R_globe=Math.min(W,H)*0.42;
+    ctx.clearRect(0,0,W,H);
+
+    // Draw globe base
+    const grd=ctx.createRadialGradient(cx-R_globe*.25,cy-R_globe*.25,R_globe*.05,cx,cy,R_globe);
+    grd.addColorStop(0,'#1a3060');
+    grd.addColorStop(0.5,'#0d1e3d');
+    grd.addColorStop(1,'#050c1a');
+    ctx.beginPath();
+    ctx.arc(cx,cy,R_globe,0,Math.PI*2);
+    ctx.fillStyle=grd;
+    ctx.fill();
+
+    // Atmosphere rim
+    const atm=ctx.createRadialGradient(cx,cy,R_globe*.88,cx,cy,R_globe*1.08);
+    atm.addColorStop(0,'transparent');
+    atm.addColorStop(0.5,'rgba(41,212,245,0.04)');
+    atm.addColorStop(1,'transparent');
+    ctx.beginPath();
+    ctx.arc(cx,cy,R_globe*1.08,0,Math.PI*2);
+    ctx.fillStyle=atm;
+    ctx.fill();
+
+    // Latitude lines
+    ctx.strokeStyle='rgba(41,212,245,0.04)';
+    ctx.lineWidth=0.5;
+    for(let lat=-60;lat<=60;lat+=30){
+      const latRad=lat*Math.PI/180;
+      const r=R_globe*Math.cos(latRad);
+      const yy=cy-R_globe*Math.sin(latRad);
+      if(r>0){
+        ctx.beginPath();
+        ctx.ellipse(cx,yy,r,r*0.15,0,0,Math.PI*2);
+        ctx.stroke();
+      }
+    }
+
+    // Longitude lines
+    for(let lng=0;lng<180;lng+=30){
+      const lngRad=(lng+earthAngle)*Math.PI/180;
+      const z=Math.cos(lngRad);
+      if(z>0){
+        ctx.beginPath();
+        ctx.ellipse(cx,cy,R_globe*Math.abs(Math.sin(lngRad)),R_globe,0,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(41,212,245,${0.03*z})`;
+        ctx.stroke();
+      }
+    }
+
+    // Draw landmasses (simplified continent polygons projected onto sphere)
+    const continents=[
+      {name:'N America',pts:[[-10,127],[30,120],[50,124],[55,115],[48,100],[40,96],[25,98],[10,110]]},
+      {name:'S America',pts:[[10,124],[5,127],[0,130],[-10,131],[-20,132],[-35,131],[-45,128],[-50,126],[-45,120],[-30,118],[-15,120],[-5,122]]},
+      {name:'Europe',pts:[[35,190],[45,185],[55,185],[60,190],[65,195],[60,200],[50,205],[40,205],[35,200]]},
+      {name:'Africa',pts:[[35,195],[20,192],[5,195],[-5,198],[-20,200],[-35,202],[-35,210],[-20,215],[0,218],[15,215],[35,210],[40,205]]},
+      {name:'Asia',pts:[[70,230],[60,240],[50,250],[40,245],[30,240],[20,235],[10,240],[5,250],[20,260],[40,265],[60,260],[70,250]]},
+      {name:'SE Asia',pts:[[20,255],[10,258],[0,262],[-10,265],[0,270],[15,270],[20,265]]},
+      {name:'Australia',pts:[[-20,268],[-25,265],[-35,268],[-38,275],[-35,285],[-25,290],[-15,288],[-10,280]]},
+    ];
+
+    continents.forEach(cont=>{
+      ctx.beginPath();
+      let first=true;
+      cont.pts.forEach(([lat,lngBase])=>{
+        const p=latLngToXY(lat,lngBase-180,R_globe,cx,cy,earthAngle);
+        if(!p.visible)return;
+        if(first){ctx.moveTo(p.x,p.y);first=false;}
+        else ctx.lineTo(p.x,p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle='rgba(20,80,40,0.5)';
+      ctx.strokeStyle='rgba(30,180,80,0.15)';
+      ctx.lineWidth=0.8;
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Sort dots by z (depth) for correct layering
+    const dotsWithPos=earthDots.map(d=>{
+      const p=latLngToXY(d.lat,d.lng,R_globe,cx,cy,earthAngle);
+      return{...d,p};
+    }).filter(d=>d.p.visible)
+      .sort((a,b)=>a.p.z-b.p.z);
+
+    // Draw population dots
+    dotsWithPos.forEach(d=>{
+      const{x,y,z}=d.p;
+      d.pulse+=d.pulseSpeed;
+      const brightness=0.3+z*0.7;
+      const pulseFactor=d.active?1+Math.sin(d.pulse)*0.5:1+Math.sin(d.pulse)*0.1;
+      const size=d.size*pulseFactor*(0.5+z*0.5);
+
+      if(d.selected){
+        // Glowing selected region
+        ctx.beginPath();
+        ctx.arc(x,y,size*5,0,Math.PI*2);
+        ctx.fillStyle=`rgba(41,212,245,${0.1*brightness})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x,y,size*2.5,0,Math.PI*2);
+        ctx.fillStyle=`rgba(41,212,245,${0.3*brightness})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x,y,size,0,Math.PI*2);
+        ctx.fillStyle=`rgba(255,255,255,${0.9*brightness})`;
+        ctx.fill();
+        // Ripple
+        const ripR=(t*0.05+d.lat)%1;
+        ctx.beginPath();
+        ctx.arc(x,y,size*(3+ripR*8),0,Math.PI*2);
+        ctx.strokeStyle=`rgba(41,212,245,${(1-ripR)*0.4*brightness})`;
+        ctx.lineWidth=1;
+        ctx.stroke();
+      } else if(d.active){
+        ctx.beginPath();
+        ctx.arc(x,y,size*1.5,0,Math.PI*2);
+        ctx.fillStyle=`rgba(45,206,122,${0.6*brightness})`;
+        ctx.fill();
+      } else if(!d.random){
+        ctx.beginPath();
+        ctx.arc(x,y,size,0,Math.PI*2);
+        ctx.fillStyle=`rgba(41,212,245,${0.25*brightness})`;
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x,y,size*0.6,0,Math.PI*2);
+        ctx.fillStyle=`rgba(41,212,245,${0.08*brightness})`;
+        ctx.fill();
+      }
+    });
+
+    // Draw pulses for active simulations
+    earthPulses.forEach((p,i)=>{
+      p.r+=0.8;p.a-=0.015;
+      const pos=latLngToXY(p.lat,p.lng,R_globe,cx,cy,earthAngle);
+      if(pos.visible&&p.a>0){
+        ctx.beginPath();
+        ctx.arc(pos.x,pos.y,p.r,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(${p.col},${p.a})`;
+        ctx.lineWidth=1.5;
+        ctx.stroke();
+      }
+    });
+    earthPulses=earthPulses.filter(p=>p.a>0);
+
+    // Globe shine
+    const shine=ctx.createRadialGradient(cx-R_globe*.3,cy-R_globe*.3,0,cx,cy,R_globe);
+    shine.addColorStop(0,'rgba(255,255,255,0.06)');
+    shine.addColorStop(0.4,'rgba(255,255,255,0.01)');
+    shine.addColorStop(1,'transparent');
+    ctx.beginPath();
+    ctx.arc(cx,cy,R_globe,0,Math.PI*2);
+    ctx.fillStyle=shine;
+    ctx.fill();
+  }
+
+  let animT=0;
+  function frame(){
+    earthAngle+=0.08;
+    animT++;
+    drawEarth(animT);
+    earthAnim=requestAnimationFrame(frame);
+  }
+  frame();
+
+  window.addEventListener('resize',()=>{
+    canvas.width=wrap.clientWidth;
+    canvas.height=wrap.clientHeight;
+  });
+}
+
+function addPulse(lat,lng,col='41,212,245'){
+  for(let i=0;i<3;i++){
+    setTimeout(()=>earthPulses.push({lat,lng,r:2,a:.8,col}),i*400);
+  }
+}
+
+function updateEarthForRegions(regions){
+  earthDots.forEach(d=>{
+    d.selected=false;d.active=false;
+  });
+  regions.forEach(name=>{
+    const reg=R.find(r=>r.n===name);
+    if(!reg)return;
+    earthDots.forEach(d=>{
+      if(d.name===name){d.selected=true;}
+      if(reg.lat!==undefined){
+        const dist=Math.sqrt(Math.pow(d.lat-reg.lat,2)+Math.pow(d.lng-reg.lng,2));
+        if(dist<8)d.active=true;
+      }
+    });
+    if(reg.lat!==undefined)addPulse(reg.lat,reg.lng);
+  });
+}
+
+// ── REGIONS RENDER ──
+function renderRL(list){
+  const el=$('rlist');
+  $('rcount').textContent=list.length+' regions';
+  const g={country:[],state:[],city:[],region:[]};
+  const world=list.find(r=>r.n==='Entire World');
+  list.filter(r=>r.n!=='Entire World').forEach(r=>(g[r.t]||g.region).push(r));
+  const lbl={country:'Countries',state:'States / Provinces',city:'Cities',region:'Regional blocs'};
+  let h='';
+  if(world||list.length===R.length){
+    const w=R.find(r=>r.n==='Entire World');
+    if(w){
+      const s=selR.includes('Entire World');
+      h+=`<div class="ri ${s?'sel':''}" onclick="togR('Entire World')">
+        <span class="ri-f">🌍</span>
+        <div class="ri-info"><div class="ri-name ${s?'c':''}">Entire World</div><div class="ri-sub">All 195 countries · global simulation</div></div>
+        <span class="rtag t-region">GLOBAL</span>
+      </div>`;
+    }
+  }
+  ['country','state','city','region'].forEach(t=>{
+    if(!g[t].length)return;
+    h+=`<div class="rg-head">${lbl[t]} (${g[t].length})</div>`;
+    h+=g[t].map(r=>`<div class="ri ${selR.includes(r.n)?'sel':''}" onclick="togR('${r.n.replace(/'/g,"\\'")}')">
+      <span class="ri-f">${r.f}</span>
+      <div class="ri-info"><div class="ri-name">${r.n}</div><div class="ri-sub">${r.s}</div></div>
+      <span class="rtag t-${r.t}">${r.t}</span>
+    </div>`).join('');
+  });
+  el.innerHTML=h||'<div style="padding:8px;font-size:10px;color:var(--muted)">No results</div>';
+}
+function filterR(q){
+  const lq=q.toLowerCase();
+  renderRL(q?R.filter(r=>r.n.toLowerCase().includes(lq)||r.s.toLowerCase().includes(lq)):R);
+}
+function togR(name){
+  selR.includes(name)?selR=selR.filter(x=>x!==name):selR.push(name);
+  filterR($('rsearch').value);renderSTags();updateEarthForRegions(selR);
+}
+function renderSTags(){
+  const el=$('stags');$('scount').textContent=selR.length?'('+selR.length+')':'';
+  if(!selR.length){el.innerHTML='<span style="font-size:10px;color:var(--muted)">Select regions above...</span>';return;}
+  el.innerHTML=selR.map(n=>{const r=R.find(x=>x.n===n);
+    return `<div class="stag" onclick="togR('${n.replace(/'/g,"\\'")}')">${r?r.f:'🌍'} ${n} <span style="opacity:.4">×</span></div>`;
+  }).join('');
+}
+
+// ── COMPARE LIST ──
+function renderCRL(list){
+  const el=$('crl');
+  const g={country:[],state:[],city:[],region:[]};
+  list.forEach(r=>(g[r.t]||g.region).push(r));
+  const lbl={country:'Countries',state:'States',city:'Cities',region:'Blocs'};
+  let h='';
+  ['country','state','city','region'].forEach(t=>{
+    if(!g[t].length)return;
+    h+=`<div style="font-size:7px;color:var(--muted);padding:4px 4px 2px;letter-spacing:.09em;text-transform:uppercase">${lbl[t]}</div>`;
+    h+=g[t].map(r=>`<div class="cmp-ri ${cmpSel.includes(r.n)?'csel':''}" onclick="togCR('${r.n.replace(/'/g,"\\'")}')" >
+      <input type="checkbox" ${cmpSel.includes(r.n)?'checked':''} onclick="event.stopPropagation();togCR('${r.n.replace(/'/g,"\\'")}')" />
+      ${r.f} ${r.n} <span style="font-size:8px;color:var(--muted);margin-left:auto">${r.s}</span>
+    </div>`).join('');
+  });
+  el.innerHTML=h;
+}
+function filterCR(q){
+  const lq=q.toLowerCase();
+  renderCRL(q?R.filter(r=>r.n.toLowerCase().includes(lq)||r.s.toLowerCase().includes(lq)):R.filter(r=>r.n!=='Entire World'));
+}
+function togCR(name){cmpSel.includes(name)?cmpSel=cmpSel.filter(x=>x!==name):cmpSel.push(name);filterCR($('crs').value);renderCTags();}
+function renderCTags(){
+  $('csc').textContent=cmpSel.length;
+  $('cmpstags').innerHTML=cmpSel.map(n=>{const r=R.find(x=>x.n===n);
+    return `<div class="ctag" onclick="togCR('${n.replace(/'/g,"\\'")}')">${r?r.f:'🌍'} ${n} <span>×</span></div>`;
+  }).join('')||'<span style="font-size:9px;color:var(--muted)">None</span>';
+}
+
+// ── TABS ──
+function goTab(name,btn){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  btn.classList.add('on');$('tab-'+name).classList.add('on');
+}
+
+// ── INVESTMENT ──
+function updateInv(){
+  const n=parseFloat($('inv-num').value)||0,u=$('inv-unit').value;
+  const m={Thousand:1e3,Million:1e6,Billion:1e9,Trillion:1e12};
+  const raw=n*(m[u]||1e6);
+  let s='USD '+n.toLocaleString('en-US')+' '+u;
+  if(raw>=1e12)s+=' = $'+(raw/1e12).toFixed(3)+'T';
+  else if(raw>=1e9)s+=' = $'+(raw/1e9).toFixed(2)+'B';
+  else if(raw>=1e6)s+=' = $'+(raw/1e6).toFixed(1)+'M';
+  $('inv-disp').textContent=s;
+}
+
+// ── FEED ──
+function addFeed(text,type){
+  const el=$('feed');
+  const mc={p:'ftp',n:'ftn',u:'ftu',w:'ftw'},tl={p:'POS',n:'ALERT',u:'INFO',w:'WARN'};
+  const d=document.createElement('div');d.className='fi';
+  d.innerHTML=`<span class="fi-t ${mc[type]||'ftu'}">${tl[type]||'INFO'}</span>${text}`;
+  el.insertBefore(d,el.firstChild);
+  while(el.children.length>60)el.removeChild(el.lastChild);
+}
+
+// ── YEAR BARS ──
+function buildYBars(yrs){
+  const c=$('ybars');c.innerHTML='';
+  for(let i=1;i<=yrs;i++){
+    const s=document.createElement('div');s.className='yb-slot';
+    s.innerHTML=`<div class="yb-val" id="ybv${i}" style="color:var(--muted)">—</div>
+      <div class="yb-wrap"><div class="yb-bar" id="ybb${i}" style="height:2px;background:rgba(100,160,255,.2)"></div></div>
+      <div class="yb-lbl">Y${i}</div>`;
+    c.appendChild(s);
+  }
+}
+function setYBar(i,pnl){
+  const b=$('ybb'+i),v=$('ybv'+i);
+  if(!b||!v)return;
+  const h=Math.max(3,Math.min(30,Math.abs(pnl)/4+5));
+  b.style.height=h+'px';b.style.background=pnl>=0?'var(--green)':'var(--red)';
+  v.textContent=(pnl>=0?'+':'')+pnl.toFixed(0)+'M';
+  v.style.color=pnl>=0?'var(--green)':'var(--red)';
+}
+
+// ── KPI ──
+function setKPI(vi,di,val,col,sub){
+  const v=$(vi),d=$(di);
+  if(v){v.textContent=val;v.style.color=col||'var(--cyan)';}
+  if(d&&sub)d.textContent=sub;
+}
+
+// ── SENTIMENT / RISK ──
+function setSent(fi,vi,pct,col){
+  const p=Math.round(Math.max(1,Math.min(99,pct)));
+  const f=$(fi),v=$(vi);
+  if(f){f.style.width=p+'%';if(col)f.style.background=col;}
+  if(v){v.textContent=p+'%';if(col)v.style.color=col;}
+}
+function setRisk(key,val){
+  const km={political:'pol',economic:'eco',social:'soc',regulatory:'reg',competitive:'cmp'};
+  const k=km[key]||key,cols={pol:'var(--amber)',eco:'var(--cyan)',soc:'var(--green)',reg:'var(--red)',cmp:'var(--purple)'};
+  const f=$('rf-'+k),v=$('rv-'+k);
+  if(f){f.style.width=val+'%';f.style.background=cols[k]||'var(--cyan)';}
+  if(v){v.textContent=val;v.style.color=cols[k]||'var(--cyan)';}
+}
+function setBadge(s){
+  const b=$('sbadge');
+  b.className='status-badge '+(s==='live'?'st-live':s==='done'?'st-done':'st-stand');
+  b.textContent=s==='live'?'LIVE':s==='done'?'COMPLETE':'STANDBY';
+}
+
+// ── YEAR CARD ──
+function addYCard(yd){
+  const tl=$('tl'),isP=(yd.profitLoss||0)>=0;
+  const empty=$('tl-empty');if(empty)empty.remove();
+  const d=document.createElement('div');d.className='ycard';
+  d.innerHTML=`<div class="ycard-head">
+    <div style="display:flex;align-items:center">
+      <span class="ybadge">YEAR ${yd.year}</span>
+      <span class="ytitle">${yd.label||''}</span>
+    </div>
+    <span class="ypnl ${isP?'profit':'loss'}">${isP?'+':''}$${(yd.profitLoss||0).toFixed(1)}M USD</span>
+  </div>
+  <div class="ycard-body">
+    <div class="ynarr">${yd.narrative||''}</div>
+    <div class="rxgrid">
+      <div class="rx con"><div class="rx-h">Consumers</div>${yd.reactions?.consumers||'—'}</div>
+      <div class="rx wor"><div class="rx-h">Workers</div>${yd.reactions?.workers||'—'}</div>
+      <div class="rx gov"><div class="rx-h">Government</div>${yd.reactions?.government||'—'}</div>
+      <div class="rx med"><div class="rx-h">Media</div>${yd.reactions?.media||'—'}</div>
+    </div>
+    <div class="mbars">
+      <div><div class="mb-l">Adoption <b>${yd.metrics?.adoption||0}%</b></div><div class="mb-t"><div class="mb-f" style="width:${yd.metrics?.adoption||0}%;background:var(--cyan)"></div></div></div>
+      <div><div class="mb-l">Resistance <b>${yd.metrics?.resistance||0}%</b></div><div class="mb-t"><div class="mb-f" style="width:${yd.metrics?.resistance||0}%;background:var(--red)"></div></div></div>
+      <div><div class="mb-l">Mkt Share <b>${yd.metrics?.marketShare||0}%</b></div><div class="mb-t"><div class="mb-f" style="width:${yd.metrics?.marketShare||0}%;background:var(--green)"></div></div></div>
+    </div>
+  </div>`;
+  tl.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ── API CALL ──
+async function callAPI(prompt,maxTokens){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:maxTokens,messages:[{role:'user',content:prompt}]})
+  });
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const data=await res.json();
+  if(data.error)throw new Error(data.error.message);
+  const raw=(data.content||[]).map(b=>b.text||'').join('').replace(/```json|```/g,'').trim();
+  const m=raw.match(/\{[\s\S]*\}/);
+  if(!m)throw new Error('No JSON found in response');
+  return JSON.parse(m[0]);
+}
+
+// ── MAIN SIMULATION ──
+async function runSim(){
+  if(running)return;
+  if(!selR.length){alert('Select at least one region first.');return;}
+  const strat=$('strategy').value.trim();
+  if(!strat){alert('Enter your strategy.');return;}
+
+  const yrs=Math.max(1,Math.min(10,parseInt($('yr-inp').value)||5));
+  const invNum=parseFloat($('inv-num').value)||100;
+  const invUnit=$('inv-unit').value;
+  const inv='$'+invNum.toLocaleString()+' USD '+invUnit;
+  const risks=Array.from(document.querySelectorAll('.risk-grid input:checked')).map(x=>x.value);
+  const riskStr=risks.length?risks.join(', '):'Economic/Financial';
+  const isWorld=selR.includes('Entire World');
+  const rnames=isWorld?'THE ENTIRE WORLD (model across: North America, Europe, Asia-Pacific, South Asia, Latin America, Middle East & Africa)':selR.join(', ');
+
+  running=true;cumPnL=0;allYears=[];simData=null;
+  $('runbtn').disabled=true;$('pdfbtn').disabled=true;
+  $('tl').innerHTML='';setBadge('live');
+  buildYBars(yrs);
+  $('ys-lbl').textContent='Simulation starting...';$('ys-yr').textContent='Y0 / Y'+yrs;
+  $('prog').style.width='0%';
+
+  addFeed('▶ Simulation started: '+rnames,'p');
+  addFeed('Model: Claude Sonnet 4 · Investment: '+inv,'u');
+  addFeed('Risk factors: '+riskStr,'u');
+
+  for(let yr=1;yr<=yrs;yr++){
+    $('ys-lbl').textContent='Year '+yr+' of '+yrs+' — Claude Sonnet 4 simulating...';
+    $('ys-yr').textContent='Y'+yr+' / Y'+yrs;
+    $('prog').style.width=((yr-1)/yrs*100)+'%';
+
+    // Add pulse on earth for selected regions
+    selR.forEach(name=>{const r=R.find(x=>x.n===name);if(r?.lat)addPulse(r.lat,r.lng);});
+
+    const loadId='lc-'+yr;
+    const lc=document.createElement('div');lc.id=loadId;lc.className='lcard';
+    lc.innerHTML=`<div class="spin"></div><div style="font-size:11px;color:var(--muted2)">Year <strong style="color:var(--cyan)">${yr}</strong> — Claude Sonnet 4 calculating real-world outcomes for <strong style="color:var(--cyan)">${isWorld?'the entire world':selR.slice(0,2).join(', ')+(selR.length>2?' +'+(selR.length-2)+' more':'')}</strong>...</div>`;
+    const empty=$('tl-empty');if(empty)empty.remove();
+    $('tl').appendChild(lc);lc.scrollIntoView({behavior:'smooth',block:'nearest'});
+    addFeed('Year '+yr+' — processing with Claude Sonnet 4...','u');
+
+    const prev=allYears.length?'\n\nPREVIOUS RESULTS:\n'+allYears.map(y=>'Y'+y.year+': $'+(y.profitLoss>=0?'+':'')+y.profitLoss.toFixed(1)+'M USD, adoption '+y.metrics.adoption+'%, resistance '+y.metrics.resistance+'%').join('\n'):'';
+
+    const prompt=`You are a world simulation AI powered by Claude Sonnet 4. Simulate YEAR ${yr} of ${yrs} years.
+
+REGION: ${rnames}
+INVESTMENT: ${inv} (total budget)
+RISK FACTORS: ${riskStr}
+STRATEGY: "${strat}"${prev}
+
+ACCURACY REQUIREMENTS (95-100% real-world fidelity):
+- All money in USD millions (profitLoss: 25.5 = $25.5 Million USD)
+- Name REAL companies as competitors (e.g. Reliance Jio, Hotstar, Amazon Prime Video for India streaming)
+- Reference REAL government bodies (e.g. TRAI for India telecom, FCC for USA, Ofcom for UK)
+- Use REAL GDP, population, and market size data for ${rnames}
+- Year ${yr} outcomes must logically follow from previous years
+- Losses bounded by total investment of ${inv}
+- Be brutally honest — show real market dynamics, cultural resistance, political interference
+
+Return ONLY this exact JSON, no other text, no markdown:
+{"year":${yr},"label":"5-word year ${yr} theme","narrative":"4 sentences naming real companies, real market data, real cultural/political factors in ${rnames}. Specific to year ${yr}.","profitLoss":<realistic USD millions positive or negative>,"reactions":{"consumers":"specific consumer behavior in ${rnames}","workers":"specific workforce reaction","government":"response naming real regulatory body like TRAI/FCC/GDPR etc","media":"media and public opinion response"},"metrics":{"adoption":<0-100>,"resistance":<0-100>,"marketShare":<0-100>},"feedItems":[{"text":"vivid 1-line event happening right now in ${rnames}","type":"p"},{"text":"vivid 1-line event","type":"n"},{"text":"vivid 1-line event","type":"u"}]}`;
+
+    let yd=null;
+    try{
+      yd=await callAPI(prompt,1100);
+    }catch(e){
+      addFeed('Year '+yr+' retry ('+e.message.substring(0,30)+')...','w');
+      try{
+        yd=await callAPI(`Simulate year ${yr} strategy in ${rnames}. Investment: ${inv}. Strategy: "${strat.substring(0,100)}". Return ONLY JSON: {"year":${yr},"label":"Year ${yr} progress","narrative":"The strategy continued in ${rnames} during year ${yr} with measurable market impact.","profitLoss":${Math.round((Math.random()-.35)*invNum*.25)},"reactions":{"consumers":"Consumer response to strategy","workers":"Workforce adapting","government":"Regulatory review ongoing","media":"Mixed media coverage"},"metrics":{"adoption":${Math.min(95,25+yr*8)},"resistance":${Math.max(5,45-yr*4)},"marketShare":${Math.min(40,yr*5)}},"feedItems":[{"text":"Market activity ongoing","type":"u"}]}`,400);
+      }catch(e2){
+        const ldr=$('lc-'+yr);
+        if(ldr){ldr.className='ecard';ldr.innerHTML='Year '+yr+' could not be simulated: '+e2.message.substring(0,60);}
+        addFeed('Year '+yr+' skipped','n');
+        allYears.push({year:yr,label:'Year '+yr,narrative:'Simulation unavailable for this year.',profitLoss:0,reactions:{consumers:'—',workers:'—',government:'—',media:'—'},metrics:{adoption:0,resistance:0,marketShare:0},feedItems:[]});
+        $('prog').style.width=(yr/yrs*100)+'%';
+        await new Promise(r=>setTimeout(r,300));
+        continue;
+      }
+    }
+
+    const ldr=$('lc-'+yr);if(ldr)ldr.remove();
+    yd.year=yr;
+    allYears.push(yd);
+    cumPnL+=yd.profitLoss||0;
+
+    addYCard(yd);
+    setYBar(yr,yd.profitLoss||0);
+    $('prog').style.width=(yr/yrs*100)+'%';
+
+    const isPos=cumPnL>=0;
+    setKPI('mk-pnl','mkd-pnl',(isPos?'+':'')+'$'+Math.abs(cumPnL).toFixed(1)+'M',isPos?'var(--green)':'var(--red)','USD total Y1-Y'+yr);
+    setKPI('mk-ad','mkd-ad',(yd.metrics?.adoption||0)+'%','var(--cyan)','adoption yr'+yr);
+    setKPI('mk-re','mkd-re',(yd.metrics?.resistance||0)+'%',(yd.metrics?.resistance||0)>50?'var(--red)':'var(--amber)','resistance yr'+yr);
+    setKPI('mk-sh','mkd-sh',(yd.metrics?.marketShare||0)+'%','var(--green)','market share');
+    const tr=Math.max(1,Math.min(99,Math.round(50+((yd.metrics?.adoption||0)-(yd.metrics?.resistance||0))*.25)));
+    setKPI('mk-tr','mkd-tr',tr,'var(--purple)','trust score');
+
+    const ad=yd.metrics?.adoption||0,re=yd.metrics?.resistance||0;
+    setSent('sf-con','sv-con',50+(ad-re)*.3,'var(--cyan)');
+    setSent('sf-wor','sv-wor',50+(ad*.3-re*.12),'var(--green)');
+    setSent('sf-gov','sv-gov',50+ad*.15,'var(--amber)');
+    setSent('sf-inv','sv-inv',50+(yd.profitLoss>0?17:-11),'var(--purple)');
+
+    yd.feedItems?.forEach(fi=>addFeed(fi.text,fi.type||'u'));
+    addFeed('Year '+yr+' complete — '+(yd.profitLoss>=0?'+':'')+'$'+yd.profitLoss.toFixed(1)+'M USD',(yd.profitLoss>=0?'p':'n'));
+
+    await new Promise(r=>setTimeout(r,300));
+  }
+
+  $('ys-lbl').textContent='All '+yrs+' years simulated';
+  $('prog').style.width='100%';$('ys-yr').textContent='DONE';
+  setBadge('done');$('runbtn').disabled=false;running=false;
+
+  try{
+    addFeed('Generating final risk analysis...','u');
+    const fp=`Strategy simulation complete in ${rnames}.
+Year results: ${allYears.map(y=>'Y'+y.year+' $'+(y.profitLoss>=0?'+':'')+y.profitLoss.toFixed(1)+'M').join(', ')}
+Total: $${cumPnL.toFixed(1)}M USD
+Strategy: "${strat.substring(0,200)}"
+
+Return ONLY JSON: {"risks":{"political":<0-100>,"economic":<0-100>,"social":<0-100>,"regulatory":<0-100>,"competitive":<0-100>},"adaptations":[{"icon":"📱","text":"specific human adaptation in ${rnames}"},{"icon":"🏛️","text":"institutional/government adaptation"},{"icon":"👥","text":"unexpected behavioral shift observed"}],"verdict":"${cumPnL>0?'success':cumPnL<-(invNum*0.4)?'fail':'mixed'}","verdictText":"one punchy board-level conclusion sentence"}`;
+    const fa=await callAPI(fp,400);
+    simData={regionContext:'Simulation across '+rnames,years:allYears,risks:fa.risks||{},adaptations:fa.adaptations||[],verdict:fa.verdict||'mixed',verdictText:fa.verdictText||'',totalPnL:Math.round(cumPnL*10)/10};
+    if(fa.risks)Object.entries(fa.risks).forEach(([k,v])=>setRisk(k,v));
+    if(fa.adaptations){
+      $('alist').innerHTML=fa.adaptations.map(a=>`<div class="aitem"><span style="font-size:14px;flex-shrink:0">${a.icon}</span><span>${a.text}</span></div>`).join('');
+    }
+    const isPos=cumPnL>=0;
+    const vc=fa.verdict==='success'?'s':fa.verdict==='fail'?'f':'m';
+    const vcol=fa.verdict==='success'?'var(--green)':fa.verdict==='fail'?'var(--red)':'var(--amber)';
+    const banner=document.createElement('div');banner.className='sbanner '+vc;
+    banner.innerHTML=`<div>
+      <div class="sv-text" style="color:${vcol}">${fa.verdict==='success'?'✓ Strategy Succeeded':fa.verdict==='fail'?'✗ Strategy Failed':'⚠ Mixed Results'}</div>
+      <div style="font-size:11px;color:var(--muted2);margin-top:4px">${fa.verdictText||''}</div>
+    </div>
+    <div class="sv-pnl" style="color:${isPos?'var(--green)':'var(--red)'}">${isPos?'+':''}$${cumPnL.toFixed(1)}M</div>`;
+    $('tl').appendChild(banner);banner.scrollIntoView({behavior:'smooth',block:'nearest'});
+    buildPitch();
+    $('pdfbtn').disabled=false;
+    addFeed('Simulation complete — Board Pitch ready','p');
+  }catch(e){console.warn('Final analysis error',e);}
+
+  addFeed('✓ All '+yrs+' years done. Total: '+(cumPnL>=0?'+':'')+'$'+cumPnL.toFixed(1)+'M USD','p');
+}
+
+// ── COMPARE ──
+async function runCompare(){
+  if(cmpSel.length<2){alert('Select at least 2 regions to compare.');return;}
+  const strat=$('strategy').value.trim();
+  if(!strat){alert('Enter a strategy in the left panel first.');return;}
+  const btn=$('cmpbtn');btn.disabled=true;btn.textContent='Running...';
+  const cards=$('cmpcards');cards.innerHTML='';
+  const yrs=parseInt($('yr-inp').value)||5;
+  const inv=$('inv-num').value+' '+$('inv-unit').value+' USD';
+  for(let i=0;i<cmpSel.length;i++){
+    const region=cmpSel[i];
+    const r=R.find(x=>x.n===region);
+    addFeed('Comparing: '+region+' ('+i+1+'/'+cmpSel.length+')','u');
+    const p=`Simulate this strategy in "${region}" for ${yrs} years. Investment: ${inv}.
+Strategy: "${strat.substring(0,200)}"
+Return ONLY JSON: {"verdict":"success|fail|mixed","verdictText":"1 sentence","totalPnL":<number>,"peakAdoption":<0-100>,"peakResistance":<0-100>,"summary":"2 sentences specific to ${region}","yearlyPnL":[<one number per year in USD millions>]}`;
+    try{
+      const d=await callAPI(p,500);
+      const isPos=(d.totalPnL||0)>=0;
+      const maxA=Math.max(...(d.yearlyPnL||[1]).map(Math.abs),1);
+      const cols=['var(--cyan)','var(--green)','var(--amber)','var(--purple)','var(--pink)'];
+      const col=cols[i%cols.length];
+      const card=document.createElement('div');card.className='cmpc';
+      card.style.animationDelay=(i*.1)+'s';card.style.borderLeft='3px solid '+col;
+      card.innerHTML=`<div class="cmpc-name">${r?r.f:'🌍'} ${region}</div>
+        <div class="cmpc-pnl" style="color:${isPos?'var(--green)':'var(--red)'}">${isPos?'+':''}$${Math.abs(d.totalPnL||0).toFixed(0)}M USD</div>
+        <div class="cmpc-sum">${d.summary||''}</div>
+        <div style="font-size:10px;color:var(--muted2);margin-bottom:6px">Adoption: <strong style="color:var(--cyan)">${d.peakAdoption||0}%</strong> &nbsp; Resistance: <strong style="color:var(--red)">${d.peakResistance||0}%</strong></div>
+        <div class="cmpc-bars">
+          ${(d.yearlyPnL||[]).map((v,j)=>{
+            const h=Math.max(2,Math.min(32,Math.abs(v)/maxA*32));
+            return `<div class="cyb" style="height:${h}px;background:${v>=0?'var(--green)':'var(--red)'}"><div class="cyb-tip">Y${j+1}<br>${(v>=0?'+':'')+Math.abs(v).toFixed(0)}M</div></div>`;
+          }).join('')}
+        </div>
+        <span class="cverd ${d.verdict==='success'?'cv-s':d.verdict==='fail'?'cv-f':'cv-m'}">${(d.verdict||'mixed').toUpperCase()}</span>
+        <span style="font-size:9px;color:var(--muted2);margin-left:8px">${d.verdictText||''}</span>`;
+      cards.appendChild(card);
+    }catch(e){addFeed('Compare failed for '+region+': '+e.message.substring(0,40),'n');}
+  }
+  btn.disabled=false;btn.textContent='Run Comparison ↗';
+}
+
+// ── PITCH DECK ──
+function buildPitch(){
+  if(!simData)return;
+  const pt=$('tab-pitch');
+  $('pitch-empty')?.remove();
+  const reg=selR.join(', ');
+  const total=simData.totalPnL||0;
+  const isPos=total>=0;
+  const peakA=Math.max(...simData.years.map(y=>y.metrics?.adoption||0));
+  const maxP=Math.max(...simData.years.map(y=>Math.abs(y.profitLoss||0)),1);
+  pt.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 12px 0;flex-shrink:0">
+    <div class="stitle" style="margin:0">Board pitch deck — auto-generated</div>
+    <button onclick="downloadPDF()" style="font-size:10px;padding:4px 10px;background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.25);border-radius:6px;color:var(--amber);cursor:pointer;font-family:var(--f)">⬇ PDF</button>
+  </div>
+  <div style="padding:8px 12px 12px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;">
+  <div class="slide" data-n="01"><h2>Strategy Simulation Report</h2>
+    <p><strong style="color:var(--text)">${reg}</strong> · ${simData.years.length}-year virtual projection · Claude Sonnet 4</p>
+    <div class="kpi4">
+      <div class="k4"><div class="k4-v" style="color:${isPos?'var(--green)':'var(--red)'}">${isPos?'+':''}$${Math.abs(total).toFixed(0)}M</div><div class="k4-l">Total P&L USD</div></div>
+      <div class="k4"><div class="k4-v" style="color:var(--cyan)">${peakA}%</div><div class="k4-l">Peak Adoption</div></div>
+      <div class="k4"><div class="k4-v" style="color:${simData.verdict==='success'?'var(--green)':simData.verdict==='fail'?'var(--red)':'var(--amber)'}">${(simData.verdict||'MIXED').toUpperCase()}</div><div class="k4-l">Verdict</div></div>
+      <div class="k4"><div class="k4-v">${simData.years.filter(y=>y.profitLoss>0).length}/${simData.years.length}</div><div class="k4-l">Profit years</div></div>
+    </div>
+  </div>
+  <div class="slide" data-n="02"><h2>Executive Summary</h2>
+    <div style="padding:9px 11px;background:var(--s2);border-left:2px solid var(--cyan);border-radius:0 6px 6px 0;margin-bottom:9px;font-size:11px;font-style:italic;color:var(--muted2)">"${$('strategy').value.substring(0,180)}..."</div>
+    <p>${simData.verdictText||''}</p>
+  </div>
+  <div class="slide" data-n="03"><h2>Year-by-Year Financial Projection</h2>
+    ${simData.years.map(y=>{const pp=y.profitLoss||0,w=Math.min(100,Math.abs(pp)/maxP*100);
+      return `<div class="yr-fin"><span style="font-family:var(--m);font-size:9px;color:var(--cyan);width:46px">Year ${y.year}</span>
+        <span style="font-size:9px;color:var(--muted2);width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${y.label||''}</span>
+        <div style="flex:1;height:3px;background:var(--s3);border-radius:2px;overflow:hidden;margin:0 8px"><div style="height:100%;width:${w}%;background:${pp>=0?'var(--green)':'var(--red)'}"></div></div>
+        <span style="font-family:var(--m);font-size:10px;font-weight:600;color:${pp>=0?'var(--green)':'var(--red)'};min-width:60px;text-align:right">${pp>=0?'+':''}$${pp.toFixed(1)}M</span>
+      </div>`;}).join('')}
+    <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:8px;border-top:1px solid var(--border);margin-top:4px">
+      <span style="font-size:10px;color:var(--muted2)">Total:</span>
+      <span style="font-family:var(--m);font-size:13px;font-weight:600;color:${isPos?'var(--green)':'var(--red)'}">${isPos?'+':''}$${Math.abs(total).toFixed(1)}M USD</span>
+    </div>
+  </div>
+  <div class="slide" data-n="04"><h2>Risk Assessment</h2>
+    <div style="display:flex;flex-direction:column;gap:7px">
+      ${Object.entries(simData.risks||{}).map(([k,v])=>`
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:10px;color:var(--muted2);width:82px;text-transform:capitalize">${k}</span>
+          <div style="flex:1;height:5px;background:var(--s3);border-radius:3px;overflow:hidden">
+            <div style="height:100%;width:${v}%;background:${v>70?'var(--red)':v>40?'var(--amber)':'var(--green)'}"></div>
+          </div>
+          <span style="font-family:var(--m);font-size:10px;font-weight:600;color:${v>70?'var(--red)':v>40?'var(--amber)':'var(--green)'};width:38px;text-align:right">${v}/100</span>
+        </div>`).join('')}
+    </div>
+  </div>
+  <div class="slide" data-n="05"><h2>Human Adaptations</h2>
+    <div style="display:flex;flex-direction:column;gap:7px">
+      ${(simData.adaptations||[]).map(a=>`<div style="display:flex;gap:9px;padding:8px;background:var(--s2);border-radius:6px;font-size:11px;line-height:1.65"><span style="font-size:17px">${a.icon}</span><span style="color:var(--muted2)">${a.text}</span></div>`).join('')}
+    </div>
+  </div>
+  <div class="slide" data-n="06" style="border-color:${simData.verdict==='success'?'rgba(45,206,122,.3)':simData.verdict==='fail'?'rgba(240,75,90,.3)':'rgba(245,166,35,.3)'}">
+    <h2>Final Board Recommendation</h2>
+    <div style="font-size:20px;font-weight:700;color:${simData.verdict==='success'?'var(--green)':simData.verdict==='fail'?'var(--red)':'var(--amber)'};margin:6px 0 10px">
+      ${simData.verdict==='success'?'✓ PROCEED':simData.verdict==='fail'?'✗ DO NOT PROCEED':'⚠ PROCEED WITH CAUTION'}
+    </div>
+    <p>${simData.verdictText||''}</p>
+    <div style="margin-top:10px;padding:8px;background:var(--s2);border-radius:6px;font-size:9px;color:var(--muted)">
+      VirtualEarth Strategy Lab · Powered by Claude Sonnet 4 · ${reg} · ${new Date().toLocaleDateString()}
+    </div>
+  </div>
+  </div>`;
+}
+
+// ── PDF DOWNLOAD ──
+function downloadPDF(){
+  if(!simData){alert('Run a simulation first.');return;}
+  const{jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,M=16,TW=W-M*2;let y=M;
+  const reg=selR.join(', ');
+  const total=simData.totalPnL||0;
+  const isPos=total>=0;
+
+  function bg(){doc.setFillColor(3,5,8);doc.rect(0,0,210,297,'F');}
+  function h1(t){doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(41,212,245);doc.text(t,M,y);y+=9;}
+  function h2(t){doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(200,220,240);doc.text(t,M,y);y+=7;}
+  function body(t){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(140,165,200);
+    const ls=doc.splitTextToSize(t,TW);doc.text(ls,M,y);y+=ls.length*4.5+2;}
+  function sep(){doc.setDrawColor(30,50,80);doc.line(M,y,W-M,y);y+=5;}
+  function chk(){if(y>278){doc.addPage();bg();y=M;}}
+
+  bg();
+  // Title
+  doc.setFillColor(10,20,40);doc.roundedRect(M,y,TW,42,3,3,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(41,212,245);
+  doc.text('VirtualEarth Strategy Report',M+5,y+12);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(150,180,220);
+  doc.text(reg,M+5,y+22);
+  doc.setFontSize(8);doc.setTextColor(100,130,170);
+  doc.text('Powered by Claude Sonnet 4 (claude-sonnet-4-20250514) · Anthropic Messages API',M+5,y+30);
+  doc.text(simData.years.length+'-year projection · '+new Date().toLocaleDateString(),M+5,y+37);
+  y+=48;
+  // KPIs
+  const kpis=[['Total P&L',(isPos?'+':'')+'$'+Math.abs(total).toFixed(1)+'M USD',isPos?[30,206,122]:[240,75,90]],
+    ['Peak Adoption',Math.max(...simData.years.map(r=>r.metrics?.adoption||0))+'%',[41,212,245]],
+    ['Verdict',(simData.verdict||'MIXED').toUpperCase(),simData.verdict==='success'?[30,206,122]:simData.verdict==='fail'?[240,75,90]:[245,166,35]],
+    ['Profit Years',simData.years.filter(yd=>yd.profitLoss>0).length+'/'+simData.years.length,[155,111,255]]];
+  kpis.forEach(([l,v,c],i)=>{
+    const x=M+i*(TW/4);
+    doc.setFillColor(12,20,35);doc.roundedRect(x,y,TW/4-3,18,2,2,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...c);
+    doc.text(v,x+(TW/4-3)/2,y+9,{align:'center'});
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(100,130,170);
+    doc.text(l,x+(TW/4-3)/2,y+14,{align:'center'});
+  });
+  y+=23;sep();
+  h2('Executive Summary');body(simData.verdictText||'');sep();
+  h2('Year-by-Year Financial Projection');
+  simData.years.forEach(yd=>{
+    chk();const pp=yd.profitLoss||0;
+    doc.setFillColor(10,18,30);doc.roundedRect(M,y,TW,22,2,2,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(41,212,245);doc.text('Year '+yd.year,M+4,y+7);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(150,170,200);doc.text(yd.label||'',M+24,y+7);
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(pp>=0?30:240,pp>=0?206:75,pp>=0?122:90);
+    doc.text((pp>=0?'+':'')+'$'+Math.abs(pp).toFixed(1)+'M USD',W-M-4,y+7,{align:'right'});
+    doc.setFontSize(7);doc.setTextColor(100,130,170);
+    doc.text('Adoption: '+yd.metrics?.adoption+'%   Resistance: '+yd.metrics?.resistance+'%   Mkt Share: '+yd.metrics?.marketShare+'%',M+4,y+13);
+    const nLines=doc.splitTextToSize(yd.narrative||'',TW-8);
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(120,145,175);
+    if(nLines[0])doc.text(nLines[0],M+4,y+19);
+    y+=26;
+  });
+  sep();
+  h2('Stakeholder Reactions (Final Year)');
+  const last=simData.years[simData.years.length-1];
+  [['Consumers',last?.reactions?.consumers],['Workers',last?.reactions?.workers],
+   ['Government',last?.reactions?.government],['Media',last?.reactions?.media]].forEach(([l,t])=>{
+    chk();doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(120,170,220);doc.text(l+':',M,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140,165,195);
+    const ls=doc.splitTextToSize(t||'—',TW-22);doc.text(ls,M+22,y);y+=Math.max(ls.length*4+2,6);
+  });
+  sep();
+  h2('Risk Assessment');
+  Object.entries(simData.risks||{}).forEach(([k,v])=>{
+    chk();doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140,165,195);
+    doc.text(k.charAt(0).toUpperCase()+k.slice(1),M,y);
+    doc.setFillColor(12,22,38);doc.roundedRect(M+55,y-3.5,100,5,1,1,'F');
+    const rc=v>70?[240,75,90]:v>40?[245,166,35]:[30,206,122];
+    doc.setFillColor(...rc);doc.roundedRect(M+55,y-3.5,v,5,1,1,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...rc);
+    doc.text(v+'/100',M+160,y);y+=7;
+  });
+  sep();
+  chk();h2('Human Adaptations');
+  (simData.adaptations||[]).forEach(a=>{
+    chk();doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140,165,195);
+    const ls=doc.splitTextToSize('• '+a.icon+' '+a.text,TW);doc.text(ls,M,y);y+=ls.length*4.5+1;
+  });
+  sep();
+  chk();
+  const vc=simData.verdict==='success'?[30,206,122]:simData.verdict==='fail'?[240,75,90]:[245,166,35];
+  doc.setFillColor(10,18,30);doc.roundedRect(M,y,TW,24,3,3,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...vc);
+  const vt=simData.verdict==='success'?'✓ PROCEED':simData.verdict==='fail'?'✗ DO NOT PROCEED':'⚠ PROCEED WITH CAUTION';
+  doc.text(vt,M+5,y+9);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140,165,195);
+  doc.text(simData.verdictText||'',M+5,y+17);y+=28;
+  // Footer
+  const pg=doc.getNumberOfPages();
+  for(let i=1;i<=pg;i++){
+    doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(60,85,120);
+    doc.text('VirtualEarth · Claude Sonnet 4 (claude-sonnet-4-20250514) · Anthropic API · '+reg,M,292);
+    doc.text('Page '+i+' of '+pg,W-M,292,{align:'right'});
+  }
+  doc.save('VirtualEarth-'+reg.replace(/[^a-z0-9]/gi,'_').substring(0,25)+'.pdf');
+  addFeed('PDF report downloaded successfully','p');
+}
+
+// ── RESET ──
+function resetAll(){
+  if(running){addFeed('Cannot reset while running','w');return;}
+  selR=[];cumPnL=0;allYears=[];simData=null;
+  $('strategy').value='';$('rsearch').value='';
+  $('tl').innerHTML='<div class="tl-empty" id="tl-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><div style="font-size:13px;font-weight:500">VirtualEarth Ready</div><div style="font-size:11px;color:var(--muted);max-width:220px">Select a region, enter your strategy, and press Run.</div></div>';
+  $('prog').style.width='0%';$('ys-lbl').textContent='Select region and press Run';$('ys-yr').textContent='—';
+  $('ybars').innerHTML='';setBadge('stand');
+  $('pdfbtn').disabled=true;$('runbtn').disabled=false;
+  $('alist').innerHTML='<div style="font-size:10px;color:var(--muted)">Appear after simulation...</div>';
+  $('feed').innerHTML='<div class="fi"><span class="fi-t ftu">System</span>World reset. Ready for new simulation.</div>';
+  $('tab-pitch').innerHTML='<div class="pno" id="pitch-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><div style="font-size:14px;font-weight:500">Run a simulation first</div><div style="font-size:11px;color:var(--muted)">Board pitch deck auto-generates after simulation completes.</div></div>';
+  renderRL(R);renderSTags();
+  earthDots.forEach(d=>{d.selected=false;d.active=false;});
+  ['mk-pnl','mk-ad','mk-re','mk-sh','mk-tr'].forEach(id=>{const v=$(id);if(v){v.textContent='—';v.style.color='var(--cyan)';}});
+  ['mkd-pnl','mkd-ad','mkd-re','mkd-sh','mkd-tr'].forEach(id=>{const d=$(id);if(d)d.textContent='waiting';});
+  ['pol','eco','soc','reg','cmp'].forEach(k=>{const f=$('rf-'+k),v=$('rv-'+k);if(f)f.style.width='20%';if(v)v.textContent='20';});
+  ['con','wor','gov','inv'].forEach(k=>setSent('sf-'+k,'sv-'+k,50));
+}
+
+// ── INIT ──
+function init(){
+  renderRL(R);renderCRL(R.filter(r=>r.n!=='Entire World'));updateInv();
+  setInterval(()=>{$('clk').textContent=new Date().toLocaleTimeString('en-US',{hour12:false});},1000);
+  initEarth();
+  addFeed('Claude Sonnet 4 engine online. '+R.length+' regions loaded.','p');
+}
+init();
+</script>
+</body>
+</html>
